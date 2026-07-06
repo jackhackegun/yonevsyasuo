@@ -239,11 +239,17 @@
   const SPIN_RADIUS = 96; // 야스오 회전베기 판정 반경 (Q_LEN*0.6)
   function onDashArrive(c){
     const ht=c.dash.hitType, e=other(c);
-    if(ht==='yasuoSpin'){
-      effects.push({type:'spin',x:c.x,y:c.y,start:now,dur:360,col:c.color});
+    if(ht==='yasuoSpin' || ht==='yasuoSpinKnock'){
+      effects.push({type:'spin',x:c.x,y:c.y,start:now,dur:550,col:c.color,r:SPIN_RADIUS});
       if(dist(c,e)<SPIN_RADIUS){
-        dealDamage(e,80,c);
-        c.qStacks=Math.min(2,c.qStacks+1); c.qLastHit=now;
+        if(ht==='yasuoSpinKnock'){
+          dealDamage(e,90,c);
+          e.airborneUntil=Math.max(e.airborneUntil,now+1000);
+          effects.push({type:'slam',x:e.x,y:e.y,start:now,dur:650,col:c.color});
+        } else {
+          dealDamage(e,80,c);
+          c.qStacks=Math.min(2,c.qStacks+1); c.qLastHit=now;
+        }
         effects.push({type:'qhit',x:e.x,y:e.y,start:now,dur:280,col:c.color});
       }
     }
@@ -252,10 +258,15 @@
   // ---------- 스킬 ----------
   const Q_LEN=160, Q_HALF=26;               // 찌르기 히트박스
   function castQ(c){
-    // 야스오 E 돌진 도중 Q가 준비되면 즉시 360도 회전베기로 전환
+    // 야스오 E 돌진 도중 Q가 준비되면 즉시 360도 회전베기로 전환 (플레이어가 직접 눌러야만 전환됨)
     if(c.key==='yasuo' && c.dash && c.dash.hitType==='yasuoEdash' && now>=c.cds.q && !c.casting){
       c.cds.q=now+CD.yasuo.q;
-      c.dash.hitType='yasuoSpin';
+      if(c.qStacks>=2){                 // Q 3타가 모여있던 상태 → 도착지점에서 회전베기 + 공중띄움
+        c.qStacks=0;
+        c.dash.hitType='yasuoSpinKnock';
+      } else {
+        c.dash.hitType='yasuoSpin';
+      }
       return;
     }
     if(now<c.cds.q || c.dash || c.casting) return;
@@ -325,14 +336,9 @@
       if(d>260) return;                      // 사거리 내 적 없음
       c.cds.e=now+CD.yasuo.e;
       const ang=Math.atan2(e.y-c.y,e.x-c.x);
-      const lx=e.x-Math.cos(ang)*(c.radius+e.radius);
-      const ly=e.y-Math.sin(ang)*(c.radius+e.radius);
-      if(now>=c.cds.q){                       // Q 준비 → 360 회전
-        c.cds.q=now+CD.yasuo.q;
-        startDashTo(c,lx,ly,'yasuoSpin');
-      } else {                               // 일반 돌진
-        startDashTo(c,lx,ly,'yasuoEdash');
-      }
+      const lx=e.x+Math.cos(ang)*(c.radius+e.radius);   // 상대 앞이 아니라 상대를 지나 바로 뒤까지 이동
+      const ly=e.y+Math.sin(ang)*(c.radius+e.radius);
+      startDashTo(c,lx,ly,'yasuoEdash',0.8);  // 속도 0.8배로 감속, 회전베기는 도중에 Q를 눌러야만 전환
     } else {                                 // 요네 영혼
       if(c.soul){ returnSoul(c); return; }   // 다시 눌러 복귀
       if(now<c.cds.e || c.dash) return;
@@ -367,7 +373,7 @@
       c.x=clampX(e.x+Math.cos(ang)*(c.radius+e.radius));
       c.y=clampY(e.y+Math.sin(ang)*(c.radius+e.radius));
       e.airborneUntil=now+1000;
-      dealDamage(e,220,c);
+      dealDamage(e,200,c);
       c.passive=1;                            // 패시브 즉시 충전
       effects.push({type:'slam',x:e.x,y:e.y,start:now,dur:650,col:c.color});
     } else {                                  // 운명 결단 — 1초 대기 후 직사각형 돌진 베기
@@ -417,9 +423,24 @@
     // 대쉬 중
     if(c.dash){
       const dd=c.dash, t=Math.min(1,(now-dd.start)/dd.dur);
+      const oldX=c.x, oldY=c.y;
       c.x=clampX(dd.fromX+(dd.toX-dd.fromX)*t);
       c.y=clampY(dd.fromY+(dd.toY-dd.fromY)*t);
       const e=other(c);
+      // 요네 강화Q(3타)의 "바람"만 야스오 바람장벽에 막힘 — 요네 본체 돌진은 그대로 계속됨
+      if(dd.hitType==='yoneQ3' && !dd.hitDone){
+        for(const w of walls){
+          if(w.owner!==e || now>=w.expireAt) continue;
+          const perp=w.angle+Math.PI/2;
+          const w1x=w.x+Math.cos(perp)*w.half, w1y=w.y+Math.sin(perp)*w.half;
+          const w2x=w.x-Math.cos(perp)*w.half, w2y=w.y-Math.sin(perp)*w.half;
+          if(segHit(oldX,oldY,c.x,c.y,w1x,w1y,w2x,w2y)){
+            dd.hitDone=true;   // 대미지만 무효화, 이동(돌진)은 계속
+            effects.push({type:'block',x:c.x,y:c.y,start:now,dur:260,col:w.owner.color});
+            break;
+          }
+        }
+      }
       if(!dd.hitDone){
         if(dd.hitType==='yoneR'){
           if(dd.rect && inRect(e.x,e.y,dd.rect)){   // 직사각형 안의 적을 벰
@@ -434,9 +455,9 @@
           if(dd.hitType==='yoneQ3'){ dealDamage(e,90,c); e.airborneUntil=Math.max(e.airborneUntil,now+1000);
             effects.push({type:'qhit',x:e.x,y:e.y,start:now,dur:300,col:c.color}); }
           else if(dd.hitType==='yasuoEdash'){ dealDamage(e,40,c);
-            e.eMarkUntil=now+3000;
+            e.eMarkUntil=now+4000;
             effects.push({type:'qhit',x:e.x,y:e.y,start:now,dur:250,col:c.color});
-            effects.push({type:'ering',target:e,radius:e.radius+16,start:now,dur:3000,col:c.color}); }
+            effects.push({type:'ering',target:e,radius:e.radius+16,start:now,dur:4000,col:c.color}); }
           else if(dd.hitType==='yoneEdash'){ dealDamage(e,30,c);
             effects.push({type:'qhit',x:e.x,y:e.y,start:now,dur:250,col:c.color}); }
         }
@@ -657,9 +678,29 @@
       ctx.globalAlpha=0.95*(1-t); ctx.strokeStyle=col; ctx.lineWidth=5;
       ctx.strokeRect(0,-e.half,e.len,e.half*2);
     } else if(e.type==='spin'){
+      // 야스오 360도 회전베기 — 빠르게 도는 검 한 자루 (심플하고 깔끔한 버전)
+      const r=e.r||96;
       ctx.translate(e.x,e.y);
-      ctx.globalAlpha=0.9*(1-t); ctx.strokeStyle=col; ctx.lineWidth=7;
-      ctx.beginPath();ctx.arc(0,0,40+80*t,0,7);ctx.stroke();
+      const rot=t*Math.PI*8;              // 짧은 시간 동안 여러 바퀴 빠르게 회전
+      ctx.globalAlpha=(1-t);
+      // 잔상 (반 바퀴 전 위치, 옅게)
+      ctx.save();ctx.rotate(rot-0.5);
+      ctx.strokeStyle=col; ctx.lineWidth=4; ctx.lineCap='round'; ctx.globalAlpha=0.3*(1-t);
+      ctx.shadowColor=col; ctx.shadowBlur=10;
+      ctx.beginPath(); ctx.moveTo(-r*0.1,0); ctx.lineTo(r*0.95,0); ctx.stroke();
+      ctx.restore();
+      // 검 본체
+      ctx.save();ctx.rotate(rot);
+      ctx.globalAlpha=(1-t);
+      ctx.shadowColor=col; ctx.shadowBlur=18;
+      ctx.strokeStyle=col; ctx.lineWidth=7; ctx.lineCap='round';
+      ctx.beginPath(); ctx.moveTo(-r*0.15,0); ctx.lineTo(r,0); ctx.stroke();
+      ctx.strokeStyle='#fff'; ctx.lineWidth=2.5;
+      ctx.beginPath(); ctx.moveTo(-r*0.1,0); ctx.lineTo(r*0.9,0); ctx.stroke();
+      ctx.restore();
+      // 중심 임팩트 링
+      ctx.globalAlpha=0.6*(1-t); ctx.strokeStyle=col; ctx.lineWidth=2;
+      ctx.beginPath();ctx.arc(0,0,r*0.18,0,7);ctx.stroke();
     } else if(e.type==='slam'){
       ctx.translate(e.x,e.y);
       for(let i=0;i<2;i++){
@@ -690,7 +731,7 @@
       ctx.fillStyle='#ff3b30';ctx.textAlign='center';ctx.font='bold '+(30+t*20)+'px serif';
       ctx.fillText('殺', 0, -8-t*24);
     } else if(e.type==='ering'){
-      // 야스오 E 적중 표식 — 대상 주위 원이 시계방향으로 사라짐 (3초)
+      // 야스오 E 적중 표식 — 대상 주위 원이 시계방향으로 사라짐 (4초)
       const tgt=e.target;
       const tx=tgt?tgt.x:e.x, ty=tgt?tgt.y:e.y;
       const r=e.radius||34;
