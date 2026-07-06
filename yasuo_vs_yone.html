@@ -179,6 +179,7 @@
       pull:null,                 // 끌어당김 (요네 R)
       speedBuffUntil:0,
       eMarkUntil:0,               // 야스오 E에 적중당한 표식 (이 동안 다시 E 맞지 않음)
+      hold:null,                  // 사람 플레이어가 누르고 있는 스킬 (떼면 발동)
       aiTimer:0,
     };
   }
@@ -339,7 +340,7 @@
       c.facing=aimAngle(c);
       c.soul={returnX:c.x,returnY:c.y,endTime:now+5000,accum:0,markTarget:null,start:now};
       c.speedBuffUntil=now+5000;
-      startDashForward(c,290,'yoneEdash');
+      startDashForward(c,290*0.5,'yoneEdash');
     }
   }
 
@@ -701,16 +702,19 @@
       ctx.strokeStyle=col; ctx.lineWidth=3.5; ctx.shadowBlur=12;
       ctx.beginPath(); ctx.arc(0,0,r,start,end); ctx.stroke();
     } else if(e.type==='gust'){
-      // 요네 강화Q 돌진 — 앞으로 나가는 )) 모양 바람 (사거리의 0.4~0.6 구간)
+      // 요네 강화Q 돌진 — 앞으로 나가는 )) 모양 바람 (사거리의 0.4~0.6 구간), 가시성 강화
       ctx.translate(e.x,e.y);ctx.rotate(e.angle);
       const from=e.range*0.4, to=e.range*0.6;
       const curX=from+(to-from)*t;
-      ctx.globalAlpha=0.85*(1-t*0.35);
-      ctx.strokeStyle=col; ctx.lineWidth=4; ctx.lineCap='round'; ctx.shadowBlur=10;
-      for(let i=0;i<2;i++){
-        const rx=curX-i*16;
+      ctx.globalAlpha=0.95*(1-t*0.15);
+      ctx.shadowColor=col; ctx.shadowBlur=24; ctx.lineCap='round';
+      for(let i=0;i<3;i++){
+        const rx=curX-i*20;
+        const rad=36-i*5;
+        ctx.strokeStyle= i===0 ? '#ffffff' : col;
+        ctx.lineWidth = i===0 ? 6.5 : 5-i*0.8;
         ctx.beginPath();
-        ctx.arc(rx,0,24,-Math.PI*0.4,Math.PI*0.4);
+        ctx.arc(rx,0,rad,-Math.PI*0.42,Math.PI*0.42);
         ctx.stroke();
       }
     } else if(e.type==='dmgnum'){
@@ -731,6 +735,75 @@
     ctx.fillStyle='rgba(225,55,45,0.5)';ctx.fillRect(0,-half,L*t,half*2);   // 채워지며 발동 예고
     ctx.strokeStyle='rgba(255,70,55,0.95)';ctx.lineWidth=3;ctx.setLineDash([12,7]);
     ctx.strokeRect(0,-half,L,half*2);ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  // ---------- 스킬 키 홀드 중 사거리/설치 미리보기 ----------
+  const YONE_Q3_RANGE=340*0.4, YASUO_E_RANGE=260;
+  function drawHoldPreview(c){
+    if(!c.hold) return;
+    const slot=c.hold.slot;
+    ctx.save();
+    if(c.key==='yasuo'){
+      if(slot==='q'){
+        ctx.translate(c.x,c.y);ctx.rotate(c.facing);
+        ctx.setLineDash([6,5]);ctx.strokeStyle=c.color;ctx.lineWidth=2;
+        if(c.qStacks>=2){
+          ctx.fillStyle='rgba(56,201,232,.18)';ctx.fillRect(0,-30,450,60);
+          ctx.strokeRect(0,-30,450,60);
+        } else {
+          ctx.fillStyle='rgba(56,201,232,.22)';ctx.fillRect(0,-Q_HALF,Q_LEN,Q_HALF*2);
+          ctx.strokeRect(0,-Q_HALF,Q_LEN,Q_HALF*2);
+        }
+        ctx.setLineDash([]);
+      } else if(slot==='w'){
+        const wx=c.x+Math.cos(c.facing)*58, wy=c.y+Math.sin(c.facing)*58;
+        ctx.translate(wx,wy);ctx.rotate(c.facing+Math.PI/2);
+        ctx.setLineDash([6,5]);ctx.strokeStyle=c.color;ctx.lineWidth=2;
+        ctx.fillStyle='rgba(56,201,232,.28)';ctx.fillRect(-7,-78,14,156);
+        ctx.strokeRect(-7,-78,14,156);ctx.setLineDash([]);
+      } else if(slot==='e'){
+        const e=other(c), inRange=dist(c,e)<=YASUO_E_RANGE;
+        ctx.translate(c.x,c.y);
+        ctx.setLineDash([5,6]);ctx.lineWidth=2.5;
+        ctx.strokeStyle= inRange? '#7cffb2' : 'rgba(56,201,232,.7)';
+        ctx.beginPath();ctx.arc(0,0,YASUO_E_RANGE,0,7);ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    } else { // 요네
+      if(slot==='q'){
+        ctx.translate(c.x,c.y);ctx.rotate(c.facing);
+        ctx.setLineDash([6,5]);ctx.strokeStyle=c.color;ctx.lineWidth=2;
+        if(c.qStacks>=2){
+          ctx.fillStyle='rgba(225,75,60,.22)';ctx.fillRect(0,-22,YONE_Q3_RANGE,44);
+          ctx.strokeRect(0,-22,YONE_Q3_RANGE,44);
+        } else {
+          ctx.fillStyle='rgba(225,75,60,.22)';ctx.fillRect(0,-Q_HALF,Q_LEN,Q_HALF*2);
+          ctx.strokeRect(0,-Q_HALF,Q_LEN,Q_HALF*2);
+        }
+        ctx.setLineDash([]);
+      } else if(slot==='w'){
+        ctx.translate(c.x,c.y);
+        ctx.fillStyle='rgba(225,75,60,.22)';
+        ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,190,c.facing-Math.PI/4,c.facing+Math.PI/4);ctx.closePath();ctx.fill();
+        ctx.strokeStyle=c.color;ctx.lineWidth=2;ctx.stroke();
+      }
+      // 요네 E는 사거리 미리보기를 표시하지 않음 (충전만 진행)
+    }
+    ctx.restore();
+  }
+
+  // 야스오 R: 상대가 공중에 뜬 동안 야스오↔상대 사이 점선 표시
+  function drawYasuoRLink(){
+    const yc = player.key==='yasuo'? player : (enemy.key==='yasuo'? enemy : null);
+    if(!yc) return;
+    const tgt = other(yc);
+    if(now>=tgt.airborneUntil) return;
+    ctx.save();
+    ctx.strokeStyle='rgba(255,90,70,.9)';ctx.lineWidth=2.5;ctx.setLineDash([6,6]);
+    ctx.shadowColor='#ff5a46';ctx.shadowBlur=10;
+    ctx.beginPath();ctx.moveTo(yc.x,yc.y);ctx.lineTo(tgt.x,tgt.y);ctx.stroke();
+    ctx.setLineDash([]);
     ctx.restore();
   }
 
@@ -960,6 +1033,8 @@
     if(state!=='menu' && player && enemy){
       drawSoulBody(enemy);
       drawSoulBody(player);
+      drawYasuoRLink();
+      drawHoldPreview(player);
       drawTelegraph(enemy);
       drawTelegraph(player);
       drawChampion(enemy);
@@ -1031,22 +1106,35 @@
       if(down && state==='playing'){ e.preventDefault(); castFlash(player); }
       return;
     }
-    if(!down) return;
     if(state!=='playing') return;
     const slot=SKILL[e.code];
     if(!slot) return;
     e.preventDefault();
     const c=player;
-    if(now<c.airborneUntil) return;
-    if(c.casting) return;                         // 궁 대기 중엔 입력 무시
-    if(slot==='e' && c.key==='yone' && c.soul){ returnSoul(c); return; }
-    // 야스오가 E 돌진(일반) 중일 때만 Q 입력을 예외적으로 통과시킴 (회전베기 전환용)
-    const dashSpinOk = c.dash && c.key==='yasuo' && c.dash.hitType==='yasuoEdash' && slot==='q';
-    if(c.dash && !dashSpinOk) return;
-    if(slot==='q') castQ(c);
-    else if(slot==='w') castW(c);
-    else if(slot==='e') castE(c);
-    else if(slot==='r') castR(c);
+
+    if(down){
+      if(e.repeat) return;                          // 키 반복입력(길게 누름) 무시
+      if(now<c.airborneUntil) return;
+      if(c.casting) return;                          // 궁 대기 중엔 입력 무시
+      if(slot==='e' && c.key==='yone' && c.soul){ returnSoul(c); return; }  // 영혼 복귀는 즉시
+      if(c.dash){
+        // 야스오가 E로 돌진하는 도중일 때만 Q를 눌러 즉시 회전베기로 전환
+        if(slot==='q' && c.key==='yasuo' && c.dash.hitType==='yasuoEdash') castQ(c);
+        return;
+      }
+      if(slot==='r'){ castR(c); return; }            // R은 조준이 필요없어 즉시 발동
+      if(!c.hold) c.hold={slot,start:now};           // Q/W/E: 누르고 있는 동안 사거리 표시, 떼면 발동
+      return;
+    }
+
+    // 키를 뗐을 때 — 충전 중이던 스킬을 실제로 발동
+    if(c.hold && c.hold.slot===slot){
+      c.hold=null;
+      if(now<c.airborneUntil || c.casting || c.dash) return;  // 충전 중 상태이상 걸리면 취소
+      if(slot==='q') castQ(c);
+      else if(slot==='w') castW(c);
+      else if(slot==='e') castE(c);
+    }
   }
   // window + canvas 양쪽에 걸어 포커스 이슈를 최소화
   window.addEventListener('keydown',e=>onKey(e,true));
