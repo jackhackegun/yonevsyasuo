@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>야스오 vs 요네 — 결투</title>
+<style>
+  :root{
+    --bg:#0b0f1a;
+    --panel:#111726;
+    --line:#1e2942;
+    --yasuo:#38c9e8;
+    --yasuo-dim:#155e6e;
+    --yone:#e14b3c;
+    --yone-dim:#6e211a;
+    --ink:#e8edf7;
+    --muted:#8595b5;
+    --gold:#d7b46a;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:
+      radial-gradient(1200px 600px at 50% -10%, #16213a 0%, transparent 60%),
+      var(--bg);
+    color:var(--ink);
+    font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;
+    display:flex;flex-direction:column;align-items:center;
+    min-height:100%;padding:14px;gap:12px;
+  }
+  h1{
+    font-size:clamp(20px,3.6vw,30px);letter-spacing:.06em;font-weight:800;
+    display:flex;align-items:center;gap:12px;
+  }
+  h1 .vs{color:var(--gold);font-style:italic;font-size:.7em}
+  h1 .a{color:var(--yasuo)} h1 .b{color:var(--yone)}
+  #stage{
+    position:relative;width:100%;max-width:900px;aspect-ratio:3/2;
+    border:1px solid var(--line);border-radius:14px;overflow:hidden;
+    box-shadow:0 20px 60px rgba(0,0,0,.5), inset 0 0 60px rgba(0,0,0,.5);
+    background:#070a12;
+  }
+  canvas{display:block;width:100%;height:100%;cursor:crosshair}
+  .overlay{
+    position:absolute;inset:0;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:18px;text-align:center;
+    background:rgba(6,9,16,.86);backdrop-filter:blur(3px);padding:20px;
+  }
+  .overlay.hidden{display:none}
+  .overlay h2{font-size:clamp(18px,3vw,26px);letter-spacing:.04em}
+  .pick{display:flex;gap:16px;flex-wrap:wrap;justify-content:center}
+  .card{
+    width:150px;border:2px solid var(--line);border-radius:12px;
+    padding:14px 12px;cursor:pointer;transition:.15s;background:var(--panel);
+  }
+  .card:hover{transform:translateY(-3px)}
+  .card.sel{box-shadow:0 0 0 2px currentColor inset}
+  .card.a{color:var(--yasuo)} .card.b{color:var(--yone)}
+  .card .nm{font-size:20px;font-weight:800}
+  .card .rl{font-size:12px;color:var(--muted);margin-top:4px}
+  .btn{
+    background:var(--gold);color:#1a1305;border:none;border-radius:10px;
+    padding:12px 26px;font-size:16px;font-weight:800;cursor:pointer;letter-spacing:.04em;
+  }
+  .btn:hover{filter:brightness(1.08)}
+  .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+  .help{max-width:560px;color:var(--muted);font-size:13px;line-height:1.7;text-align:left}
+  .help b{color:var(--ink)}
+  .help .k{display:inline-block;min-width:20px;text-align:center;background:var(--line);
+    border-radius:5px;padding:1px 6px;color:var(--ink);font-weight:700;margin:0 1px}
+  .winner.a{color:var(--yasuo)} .winner.b{color:var(--yone)}
+  .flashsel{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px}
+  .fbtn{background:var(--panel);border:2px solid var(--line);color:var(--ink);
+    width:40px;height:36px;border-radius:9px;font-weight:800;font-size:15px;cursor:pointer;transition:.15s}
+  .fbtn:hover{transform:translateY(-2px)}
+  .fbtn.sel{border-color:var(--gold);color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}
+  footer{color:var(--muted);font-size:12px}
+</style>
+</head>
+<body>
+  <h1><span class="a">야스오</span><span class="vs">VS</span><span class="b">요네</span></h1>
+
+  <div id="stage">
+    <canvas id="game"></canvas>
+
+    <!-- 시작 화면 -->
+    <div class="overlay" id="menu">
+      <h2>플레이할 챔피언을 선택하세요</h2>
+      <div class="pick">
+        <div class="card a sel" data-champ="yasuo">
+          <div class="nm">야스오</div>
+          <div class="rl">바람의 검술 · 보호막 패시브</div>
+        </div>
+        <div class="card b" data-champ="yone">
+          <div class="nm">요네</div>
+          <div class="rl">영혼 분리 · 표식 처형</div>
+        </div>
+      </div>
+      <div class="flashsel">
+        <span>점멸 키</span>
+        <button class="fbtn sel" data-flash="KeyF">F</button>
+        <button class="fbtn" data-flash="KeyD">D</button>
+      </div>
+      <div class="help">
+        <b>조작</b><br>
+        · <span class="k">←</span> <span class="k">↑</span> <span class="k">↓</span> <span class="k">→</span> 방향키로 이동 (바라보는 방향이 바뀜)<br>
+        · 적 옆에 멈추면 자동 평타<br>
+        · <span class="k">Q</span> <span class="k">W</span> <span class="k">E</span> <span class="k">R</span> 스킬 (바라보는 방향으로 발동)<br>
+        · <span class="k">D</span>/<span class="k">F</span> 점멸 — 바라보는 방향으로 순간이동<br>
+        · 요네 <span class="k">E</span>를 다시 누르면 몸으로 복귀(표식 폭발)<br>
+        · 야스오 <span class="k">R</span>은 상대가 <b>공중에 떴을 때</b>만 발동돼요<br>
+        · Q를 두 번 맞히면 세 번째 Q가 강화(넉백)됩니다
+      </div>
+      <button class="btn" id="startBtn">결투 시작</button>
+    </div>
+
+    <!-- 종료 화면 -->
+    <div class="overlay hidden" id="over">
+      <h2><span id="winName" class="winner"></span> 승리!</h2>
+      <button class="btn" id="againBtn">다시 하기</button>
+      <button class="btn ghost" id="menuBtn">챔피언 다시 선택</button>
+    </div>
+  </div>
+
+  <footer>롤 야스오 vs 요네 결투 · 상대는 AI가 조종합니다</footer>
+
+<script>
+(() => {
+  const ARENA_W = 900, ARENA_H = 600;
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+
+  // ---------- 설정 ----------
+  const CHAMPS = {
+    yasuo: { name:'야스오', color:'#38c9e8', dim:'#155e6e', hp:1250, speed:185 },
+    yone:  { name:'요네',  color:'#e14b3c', dim:'#6e211a', hp:1250, speed:185 },
+  };
+  const CD = {
+    yasuo:{ q:3000, w:17000, e:100,   r:30000 },
+    yone: { q:3000, w:6000,  e:10000, r:80000 },
+  };
+  const ABILS = {
+    yasuo:[['Q','찌르기','q'],['W','바람장벽','w'],['E','돌진','e'],['R','최후심판','r']],
+    yone: [['Q','찌르기','q'],['W','베기','w'],['E','영혼가르기','e'],['R','운명결단','r']],
+  };
+
+  // ---------- 상태 ----------
+  let state='menu';
+  let player=null, enemy=null;
+  let projectiles=[], walls=[], effects=[];
+  let now=0, lastTime=0;
+  let mouse={x:ARENA_W/2, y:ARENA_H/2};
+  let playerKey='yasuo';
+  let flashKey='KeyF';       // 점멸 키 (KeyF / KeyD)
+  const FLASH_CD=90000;      // 점멸 쿨타임(ms)
+  const keys=new Set();   // 현재 눌려있는 방향키
+
+  // ---------- 유틸 ----------
+  const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+  const clampX=x=>Math.max(24,Math.min(ARENA_W-24,x));
+  const clampY=y=>Math.max(24,Math.min(ARENA_H-24,y));
+  const other=c=>c===player?enemy:player;
+  function angDiff(a,b){let d=a-b;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;return d;}
+
+  function makeChampion(key,x,y,isAI){
+    const b=CHAMPS[key];
+    return {
+      key, name:b.name, color:b.color, dim:b.dim, isAI,
+      x, y, maxHp:b.hp, hp:b.hp, speed:b.speed, radius:22, facing: isAI?Math.PI:0,
+      moveTarget:null, attackTarget:null,
+      cds:{q:0,w:0,e:0,r:0,auto:0,flash:0},
+      qStacks:0, qLastHit:0,
+      shield:0,
+      airborneUntil:0,
+      dash:null,
+      passive:0,                 // 야스오 전용 (0~1)
+      soul:null,                 // 요네 전용
+      casting:null,              // 요네 R 채널(제자리 대기)
+      pull:null,                 // 끌어당김 (요네 R)
+      speedBuffUntil:0,
+      eMarkUntil:0,               // 야스오 E에 적중당한 표식 (이 동안 다시 E 맞지 않음)
+      aiTimer:0,
+    };
+  }
+
+  // ---------- 이동 ----------
+  function stepToward(c,tx,ty,dt){
+    const dx=tx-c.x, dy=ty-c.y, d=Math.hypot(dx,dy);
+    let mult = now<c.speedBuffUntil?1.55:1;
+    const sp=c.speed*mult*dt/1000;
+    if(d<=sp){c.x=clampX(tx);c.y=clampY(ty);return true;}
+    c.x=clampX(c.x+dx/d*sp); c.y=clampY(c.y+dy/d*sp);
+    return false;
+  }
+
+  // ---------- 대미지 ----------
+  function dealDamage(target, amount, source){
+    if(amount<=0 || target.hp<=0) return;
+    // 야스오 패시브: 게이지 가득 찬 상태로 피해 → 보호막
+    if(target.key==='yasuo' && target.passive>=1){
+      target.shield += 190; target.passive=0;
+      effects.push({type:'shieldpop',x:target.x,y:target.y,start:now,dur:450});
+    }
+    let dmg=amount;
+    if(target.shield>0){const a=Math.min(target.shield,dmg);target.shield-=a;dmg-=a;}
+    target.hp -= dmg;
+    // 대미지 숫자 (시전자 색)
+    effects.push({type:'dmgnum',x:target.x+(Math.random()*16-8),y:target.y-target.radius-6,
+      val:amount,start:now,dur:800,col:source?source.color:'#fff'});
+    // 요네 영혼: 준 피해 누적 + 표식
+    if(source && source.soul){ source.soul.accum += amount; source.soul.markTarget=target; }
+    if(target.hp<=0){ target.hp=0; endGame(other(target)); }
+  }
+
+  // ---------- 조준 ----------
+  function aimAngle(c){
+    if(c.isAI){const t=other(c);return Math.atan2(t.y-c.y,t.x-c.x);}
+    return c.facing; // 사람: 바라보는(이동) 방향으로 발동
+  }
+
+  // ---------- 대쉬 ----------
+  const TRAVEL_HIT=['yoneQ3','yasuoEdash','yoneEdash'];
+  function inRect(px,py,r){
+    const dx=px-r.ox, dy=py-r.oy;
+    const along= dx*Math.cos(r.angle)+dy*Math.sin(r.angle);
+    const perp = -dx*Math.sin(r.angle)+dy*Math.cos(r.angle);
+    return along>=-14 && along<=r.len && Math.abs(perp)<=r.half;
+  }
+  function startDashTo(c,tx,ty,hitType,speedMult=1){
+    tx=clampX(tx);ty=clampY(ty);
+    const d=Math.hypot(tx-c.x,ty-c.y);
+    const dur=Math.max(120,Math.min(380,d/1.6))/speedMult;   // speedMult<1 → 더 느리게(더 오래 걸림)
+    c.dash={fromX:c.x,fromY:c.y,toX:tx,toY:ty,start:now,dur,hitType,hitDone:false};
+  }
+  function startDashForward(c,distpx,hitType,speedMult=1){
+    startDashTo(c, c.x+Math.cos(c.facing)*distpx, c.y+Math.sin(c.facing)*distpx, hitType, speedMult);
+  }
+  const SPIN_RADIUS = 96; // 야스오 회전베기 판정 반경 (Q_LEN*0.6)
+  function onDashArrive(c){
+    const ht=c.dash.hitType, e=other(c);
+    if(ht==='yasuoSpin'){
+      effects.push({type:'spin',x:c.x,y:c.y,start:now,dur:360,col:c.color});
+      if(dist(c,e)<SPIN_RADIUS){
+        dealDamage(e,80,c);
+        c.qStacks=Math.min(2,c.qStacks+1); c.qLastHit=now;
+        effects.push({type:'qhit',x:e.x,y:e.y,start:now,dur:280,col:c.color});
+      }
+    }
+  }
+
+  // ---------- 스킬 ----------
+  const Q_LEN=160, Q_HALF=26;               // 찌르기 히트박스
+  function castQ(c){
+    // 야스오 E 돌진 도중 Q가 준비되면 즉시 360도 회전베기로 전환
+    if(c.key==='yasuo' && c.dash && c.dash.hitType==='yasuoEdash' && now>=c.cds.q && !c.casting){
+      c.cds.q=now+CD.yasuo.q;
+      c.dash.hitType='yasuoSpin';
+      return;
+    }
+    if(now<c.cds.q || c.dash || c.casting) return;
+    c.facing=aimAngle(c);
+    if(c.qStacks>=2){                       // 강화 Q (3타)
+      c.cds.q=now+CD[c.key].q; c.qStacks=0;
+      if(c.key==='yasuo'){                  // 소용돌이는 진짜 투사체 (바람벽에 막힘)
+        projectiles.push({type:'tornado',owner:c,angle:c.facing,
+          x:c.x+Math.cos(c.facing)*c.radius, y:c.y+Math.sin(c.facing)*c.radius,
+          speed:640,range:450,traveled:0,radius:26});
+      } else {
+        const q3Range=340*0.4;              // 사거리 0.4배로 축소
+        startDashForward(c,q3Range,'yoneQ3',0.6);   // 속도 0.6배
+        effects.push({type:'gust',x:c.x,y:c.y,angle:c.facing,range:q3Range,
+          start:now,dur:(c.dash?c.dash.dur:300),col:c.color});
+      }
+    } else {                                // 기본 Q — 즉발 검 찌르기
+      c.cds.q=now+CD[c.key].q;
+      effects.push({type:'thrust',x:c.x,y:c.y,angle:c.facing,start:now,dur:200,col:c.color,len:Q_LEN});
+      const e=other(c);
+      if(inRect(e.x,e.y,{ox:c.x,oy:c.y,angle:c.facing,len:Q_LEN+e.radius,half:Q_HALF+e.radius*0.5})){
+        dealDamage(e,55,c);
+        c.qStacks=Math.min(2,c.qStacks+1); c.qLastHit=now;
+        effects.push({type:'qhit',x:e.x,y:e.y,start:now,dur:280,col:c.color});
+      }
+    }
+  }
+
+  function castFlash(c){
+    if(now<c.cds.flash || c.dash || c.casting || now<c.airborneUntil) return;
+    c.cds.flash=now+FLASH_CD;
+    const d=Q_LEN*2/3;                       // Q 사거리의 2/3
+    const fromX=c.x, fromY=c.y;
+    c.x=clampX(c.x+Math.cos(c.facing)*d);
+    c.y=clampY(c.y+Math.sin(c.facing)*d);
+    effects.push({type:'flash',x:fromX,y:fromY,start:now,dur:340});
+    effects.push({type:'flash',x:c.x,y:c.y,start:now,dur:340});
+  }
+
+  function castW(c){
+    if(now<c.cds.w || c.dash || c.casting) return;
+    c.facing=aimAngle(c);
+    if(c.key==='yasuo'){                     // 바람 장벽
+      c.cds.w=now+CD.yasuo.w;
+      walls.push({owner:c, x:c.x+Math.cos(c.facing)*58, y:c.y+Math.sin(c.facing)*58,
+        angle:c.facing, half:78, start:now, expireAt:now+4000});
+    } else {                                 // 부채꼴 베기
+      c.cds.w=now+CD.yone.w;
+      const e=other(c), range=190, half=Math.PI/4;
+      const d=dist(c,e);
+      let hit=false;
+      if(d<range){
+        const a=Math.atan2(e.y-c.y,e.x-c.x);
+        if(Math.abs(angDiff(a,c.facing))<half) hit=true;
+      }
+      if(hit){ dealDamage(e,55,c); c.shield=Math.min(c.shield+100,200); }
+      effects.push({type:'cone',x:c.x,y:c.y,angle:c.facing,start:now,dur:320,col:c.color});
+    }
+  }
+
+  function castE(c){
+    if(c.casting) return;
+    if(c.key==='yasuo'){
+      if(now<c.cds.e || c.dash) return;
+      const e=other(c), d=dist(c,e);
+      if(now<e.eMarkUntil) return;           // 원이 사라질 때까지 같은 상대에게 다시 못 씀
+      if(d>260) return;                      // 사거리 내 적 없음
+      c.cds.e=now+CD.yasuo.e;
+      const ang=Math.atan2(e.y-c.y,e.x-c.x);
+      const lx=e.x-Math.cos(ang)*(c.radius+e.radius);
+      const ly=e.y-Math.sin(ang)*(c.radius+e.radius);
+      if(now>=c.cds.q){                       // Q 준비 → 360 회전
+        c.cds.q=now+CD.yasuo.q;
+        startDashTo(c,lx,ly,'yasuoSpin');
+      } else {                               // 일반 돌진
+        startDashTo(c,lx,ly,'yasuoEdash');
+      }
+    } else {                                 // 요네 영혼
+      if(c.soul){ returnSoul(c); return; }   // 다시 눌러 복귀
+      if(now<c.cds.e || c.dash) return;
+      c.cds.e=now+CD.yone.e;
+      c.facing=aimAngle(c);
+      c.soul={returnX:c.x,returnY:c.y,endTime:now+5000,accum:0,markTarget:null,start:now};
+      c.speedBuffUntil=now+5000;
+      startDashForward(c,290,'yoneEdash');
+    }
+  }
+
+  function returnSoul(c){
+    const s=c.soul; if(!s) return;
+    c.soul=null;
+    c.speedBuffUntil=now;
+    startDashTo(c,s.returnX,s.returnY,'soulReturn');
+    if(s.markTarget && s.markTarget.hp>0){
+      const dmg=25+0.25*s.accum;             // 준 피해 대비 고정 대미지
+      effects.push({type:'return',x:s.markTarget.x,y:s.markTarget.y,start:now,dur:450,col:c.color});
+      effects.push({type:'markpop',x:s.markTarget.x,y:s.markTarget.y,start:now,dur:600});
+      dealDamage(s.markTarget,dmg,c);   // 고정 대미지 → 이후 표식 제거(soul=null)
+    }
+  }
+
+  function castR(c){
+    if(now<c.cds.r || c.dash || c.casting) return;
+    const e=other(c);
+    if(c.key==='yasuo'){                      // 최후의 심판 — 공중 상태에서만
+      if(now>=e.airborneUntil) return;
+      c.cds.r=now+CD.yasuo.r;
+      const ang=Math.atan2(c.y-e.y,c.x-e.x);
+      c.x=clampX(e.x+Math.cos(ang)*(c.radius+e.radius));
+      c.y=clampY(e.y+Math.sin(ang)*(c.radius+e.radius));
+      e.airborneUntil=now+1000;
+      dealDamage(e,220,c);
+      c.passive=1;                            // 패시브 즉시 충전
+      effects.push({type:'slam',x:e.x,y:e.y,start:now,dur:650,col:c.color});
+    } else {                                  // 운명 결단 — 1초 대기 후 직사각형 돌진 베기
+      c.cds.r=now+CD.yone.r;
+      c.facing=aimAngle(c);
+      c.casting={type:'yoneR', start:now, endTime:now+700, angle:c.facing};
+    }
+  }
+
+  // ---------- 챔피언 갱신 ----------
+  function updateChampion(c,dt){
+    // Q 중첩 소멸
+    if(c.qStacks>0 && now-c.qLastHit>5000) c.qStacks=0;
+    // 야스오 패시브 충전
+    if(c.key==='yasuo' && c.passive<1) c.passive=Math.min(1,c.passive+dt/10000);
+    // 요네 영혼 자동 복귀
+    if(c.key==='yone' && c.soul && now>=c.soul.endTime && !c.dash) returnSoul(c);
+
+    // 요네 R 채널: 1초 제자리 대기 후 직사각형 돌진 베기
+    if(c.casting){
+      if(now>=c.casting.endTime){
+        const cc=c.casting; c.casting=null;
+        c.facing=cc.angle;
+        const L=440, half=48;
+        const tx=clampX(c.x+Math.cos(c.facing)*L), ty=clampY(c.y+Math.sin(c.facing)*L);
+        const dur=Math.max(90,Math.min(190,Math.hypot(tx-c.x,ty-c.y)/3.4));
+        c.dash={fromX:c.x,fromY:c.y,toX:tx,toY:ty,start:now,dur,hitType:'yoneR',hitDone:false,
+                rect:{ox:c.x,oy:c.y,angle:c.facing,len:L,half}};
+        effects.push({type:'rslash',x:c.x,y:c.y,angle:c.facing,len:L,half,start:now,dur:420,col:c.color});
+      }
+      return; // 대기 중엔 이동/스킬 불가
+    }
+
+    // 공중에 뜸 → 아무것도 못함 (끌어당김 중이면 이동됨)
+    if(now<c.airborneUntil){
+      c.dash=null;
+      if(c.pull){
+        const pt=Math.min(1,(now-c.pull.start)/(c.pull.end-c.pull.start));
+        c.x=clampX(c.pull.fromX+(c.pull.tx-c.pull.fromX)*pt);
+        c.y=clampY(c.pull.fromY+(c.pull.ty-c.pull.fromY)*pt);
+        if(pt>=1) c.pull=null;
+      }
+      return;
+    }
+    c.pull=null;
+
+    // 대쉬 중
+    if(c.dash){
+      const dd=c.dash, t=Math.min(1,(now-dd.start)/dd.dur);
+      c.x=clampX(dd.fromX+(dd.toX-dd.fromX)*t);
+      c.y=clampY(dd.fromY+(dd.toY-dd.fromY)*t);
+      const e=other(c);
+      if(!dd.hitDone){
+        if(dd.hitType==='yoneR'){
+          if(dd.rect && inRect(e.x,e.y,dd.rect)){   // 직사각형 안의 적을 벰
+            dd.hitDone=true; dealDamage(e,200,c); e.airborneUntil=Math.max(e.airborneUntil,now+1000);
+            const rcx=clampX(dd.rect.ox+Math.cos(dd.rect.angle)*dd.rect.len/2);
+            const rcy=clampY(dd.rect.oy+Math.sin(dd.rect.angle)*dd.rect.len/2);
+            e.pull={fromX:e.x,fromY:e.y,tx:rcx,ty:rcy,start:now,end:now+260};  // 중앙으로 끌림
+            effects.push({type:'slam',x:rcx,y:rcy,start:now,dur:520,col:c.color});
+          }
+        } else if(TRAVEL_HIT.includes(dd.hitType) && dist(c,e)<c.radius+e.radius+14){
+          dd.hitDone=true;
+          if(dd.hitType==='yoneQ3'){ dealDamage(e,90,c); e.airborneUntil=Math.max(e.airborneUntil,now+1000);
+            effects.push({type:'qhit',x:e.x,y:e.y,start:now,dur:300,col:c.color}); }
+          else if(dd.hitType==='yasuoEdash'){ dealDamage(e,40,c);
+            e.eMarkUntil=now+3000;
+            effects.push({type:'qhit',x:e.x,y:e.y,start:now,dur:250,col:c.color});
+            effects.push({type:'ering',target:e,radius:e.radius+16,start:now,dur:3000,col:c.color}); }
+          else if(dd.hitType==='yoneEdash'){ dealDamage(e,30,c);
+            effects.push({type:'qhit',x:e.x,y:e.y,start:now,dur:250,col:c.color}); }
+        }
+      }
+      if(t>=1){ onDashArrive(c); c.dash=null; }
+      return;
+    }
+
+    // 이동
+    if(c.isAI){
+      if(c.attackTarget){
+        const e=c.attackTarget;
+        c.facing=Math.atan2(e.y-c.y,e.x-c.x);
+        const d=dist(c,e);
+        const stopDist=c.radius+e.radius+70; // 이 거리보다 가까우면 더 다가가지 않음 (뭉침 방지)
+        if(d>stopDist){
+          const ang=Math.atan2(e.y-c.y,e.x-c.x);
+          const tx=clampX(e.x-Math.cos(ang)*stopDist);
+          const ty=clampY(e.y-Math.sin(ang)*stopDist);
+          stepToward(c,tx,ty,dt);
+        }
+      } else if(c.moveTarget){
+        c.facing=Math.atan2(c.moveTarget.y-c.y,c.moveTarget.x-c.x);
+        if(stepToward(c,c.moveTarget.x,c.moveTarget.y,dt)) c.moveTarget=null;
+      }
+    } else {
+      // 사람: 방향키로 이동하며 그 방향을 바라봄
+      let dx=0,dy=0;
+      if(keys.has('ArrowUp'))    dy-=1;
+      if(keys.has('ArrowDown'))  dy+=1;
+      if(keys.has('ArrowLeft'))  dx-=1;
+      if(keys.has('ArrowRight')) dx+=1;
+      if(dx||dy){
+        c.facing=Math.atan2(dy,dx);          // 바라보는 방향 갱신
+        const len=Math.hypot(dx,dy);
+        const mult=now<c.speedBuffUntil?1.55:1;
+        const sp=c.speed*mult*dt/1000;
+        c.x=clampX(c.x+dx/len*sp); c.y=clampY(c.y+dy/len*sp);
+      }
+    }
+  }
+
+  // ---------- AI ----------
+  function aiThink(c,dt){
+    if(now<c.airborneUntil || c.dash || c.casting) return;
+    const p=other(c), d=dist(c,p);
+
+    if(c.key==='yone' && c.soul){
+      if(now-c.soul.start>1600 || d<110){ returnSoul(c); }
+    }
+    c.attackTarget=p; // 항상 추격+평타
+
+    c.aiTimer-=dt;
+    if(c.aiTimer>0) return;
+    c.aiTimer=340+Math.random()*220;
+    c.facing=Math.atan2(p.y-c.y,p.x-c.x);
+
+    if(c.qStacks>=2 && now>=c.cds.q){
+      const rng=c.key==='yasuo'?440:340;
+      if(d<rng){ castQ(c); return; }
+    }
+    if(c.key==='yasuo' && now>=c.cds.r && now<p.airborneUntil){ castR(c); return; }
+    if(c.key==='yone'  && now>=c.cds.r && d<380 && Math.random()<0.55){ castR(c); return; }
+    if(c.key==='yasuo' && now>=c.cds.e && d<=250 && d>140){ castE(c); return; }
+    if(c.key==='yone'  && now>=c.cds.w && d<188){ castW(c); return; }
+    if(c.key==='yone'  && !c.soul && now>=c.cds.e && d>300 && d<540){ castE(c); return; }
+    if(now>=c.cds.q && d<Q_LEN+30){ castQ(c); return; }
+    if(c.key==='yasuo' && now>=c.cds.w){
+      for(const pr of projectiles){
+        if(pr.owner===p && dist(pr,c)<250){ castW(c); break; }
+      }
+    }
+  }
+
+  // ---------- 투사체 ----------
+  function segHit(ax,ay,bx,by,cx,cy,dx,dy){
+    const d1x=bx-ax,d1y=by-ay,d2x=dx-cx,d2y=dy-cy;
+    const den=d1x*d2y-d1y*d2x; if(Math.abs(den)<1e-6) return false;
+    const t=((cx-ax)*d2y-(cy-ay)*d2x)/den;
+    const u=((cx-ax)*d1y-(cy-ay)*d1x)/den;
+    return t>=0&&t<=1&&u>=0&&u<=1;
+  }
+  function updateProjectiles(dt){
+    for(const p of projectiles){
+      const px=p.x, py=p.y;
+      const step=p.speed*dt/1000;
+      p.x+=Math.cos(p.angle)*step; p.y+=Math.sin(p.angle)*step; p.traveled+=step;
+      // 벽 충돌
+      for(const w of walls){
+        if(w.owner===p.owner || now>=w.expireAt) continue;
+        const perp=w.angle+Math.PI/2;
+        const w1x=w.x+Math.cos(perp)*w.half, w1y=w.y+Math.sin(perp)*w.half;
+        const w2x=w.x-Math.cos(perp)*w.half, w2y=w.y-Math.sin(perp)*w.half;
+        if(segHit(px,py,p.x,p.y,w1x,w1y,w2x,w2y)){ p.dead=true; effects.push({type:'block',x:p.x,y:p.y,start:now,dur:260,col:w.owner.color}); break; }
+      }
+      if(p.dead) continue;
+      // 적중
+      const t=other(p.owner);
+      if(dist(p,t)<p.radius+t.radius){
+        if(p.type==='tornado'){
+          dealDamage(t,90,p.owner);
+          t.airborneUntil=Math.max(t.airborneUntil,now+1000);
+          effects.push({type:'slam',x:t.x,y:t.y,start:now,dur:480,col:p.owner.color});
+        }
+        p.dead=true; continue;
+      }
+      if(p.traveled>=p.range || p.x<0||p.x>ARENA_W||p.y<0||p.y>ARENA_H) p.dead=true;
+    }
+    projectiles=projectiles.filter(p=>!p.dead);
+    walls=walls.filter(w=>now<w.expireAt);
+    effects=effects.filter(e=>now-e.start<e.dur);
+  }
+
+  // ---------- 메인 갱신 ----------
+  function update(dt){
+    updateChampion(player,dt);
+    aiThink(enemy,dt);
+    updateChampion(enemy,dt);
+    updateProjectiles(dt);
+  }
+
+  // ---------- 렌더 ----------
+  function drawArena(){
+    ctx.fillStyle='#070a12'; ctx.fillRect(0,0,ARENA_W,ARENA_H);
+    ctx.strokeStyle='rgba(60,80,120,.10)'; ctx.lineWidth=1;
+    for(let x=0;x<=ARENA_W;x+=45){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,ARENA_H);ctx.stroke();}
+    for(let y=0;y<=ARENA_H;y+=45){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(ARENA_W,y);ctx.stroke();}
+    // 중앙선
+    ctx.strokeStyle='rgba(215,180,106,.18)';ctx.setLineDash([6,10]);
+    ctx.beginPath();ctx.moveTo(ARENA_W/2,0);ctx.lineTo(ARENA_W/2,ARENA_H);ctx.stroke();ctx.setLineDash([]);
+  }
+
+  function drawWall(w){
+    const perp=w.angle+Math.PI/2;
+    const x1=w.x+Math.cos(perp)*w.half, y1=w.y+Math.sin(perp)*w.half;
+    const x2=w.x-Math.cos(perp)*w.half, y2=w.y-Math.sin(perp)*w.half;
+    const life=(w.expireAt-now)/4000;
+    ctx.save();
+    ctx.shadowColor='#7fe6ff'; ctx.shadowBlur=16;
+    const g=ctx.createLinearGradient(x1,y1,x2,y2);
+    g.addColorStop(0,'rgba(56,201,232,0)');g.addColorStop(.5,'rgba(56,201,232,'+(0.7*life)+')');g.addColorStop(1,'rgba(56,201,232,0)');
+    ctx.strokeStyle=g; ctx.lineWidth=14; ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+    for(let i=0;i<5;i++){
+      const t=i/4, sx=x1+(x2-x1)*t, sy=y1+(y2-y1)*t;
+      const off=Math.sin(now/120+i)*5;
+      ctx.strokeStyle='rgba(180,245,255,'+(0.6*life)+')';ctx.lineWidth=3;
+      ctx.beginPath();ctx.moveTo(sx-off,sy);ctx.lineTo(sx+off,sy);ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawProjectile(p){
+    const col=p.owner.color;
+    ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.angle);
+    ctx.shadowColor=col; ctx.shadowBlur=20; ctx.lineCap='round';
+    // 토네이도 (강화 Q)
+    const rot=now/50;
+    ctx.strokeStyle=col;
+    for(let i=0;i<3;i++){
+      ctx.rotate(rot+i*2.1);
+      ctx.globalAlpha=0.9-i*0.22; ctx.lineWidth=7-i*1.5;
+      ctx.beginPath();ctx.arc(0,0,p.radius+8-i*7,0,Math.PI*1.5);ctx.stroke();
+    }
+    ctx.globalAlpha=1; ctx.fillStyle='#fff';
+    ctx.beginPath();ctx.arc(0,0,7,0,7);ctx.fill();
+    ctx.fillStyle=col;ctx.beginPath();ctx.arc(0,0,11,0,7);ctx.globalAlpha=.5;ctx.fill();
+    ctx.restore();
+  }
+
+  function drawEffect(e){
+    const t=(now-e.start)/e.dur;              // 0~1
+    const col=e.col||'#ffffff';
+    ctx.save();
+    ctx.shadowColor=col; ctx.shadowBlur=14; ctx.lineCap='round';
+    if(e.type==='flash'){
+      // 점멸 — 노란 섬광
+      ctx.translate(e.x,e.y);
+      ctx.shadowColor='#ffe14d';ctx.shadowBlur=22;ctx.globalAlpha=(1-t);
+      ctx.strokeStyle='#ffe14d';ctx.lineWidth=4;ctx.lineCap='round';
+      ctx.beginPath();ctx.arc(0,0,10+42*t,0,7);ctx.stroke();
+      ctx.lineWidth=2.5;
+      for(let i=0;i<8;i++){const a=i/8*7;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a)*(8+22*t),Math.sin(a)*(8+22*t));
+        ctx.lineTo(Math.cos(a)*(18+38*t),Math.sin(a)*(18+38*t));
+        ctx.stroke();
+      }
+    } else if(e.type==='thrust'){
+      // 검 찌르기 — 앞으로 쭉 뻗었다 들어가는 칼날
+      ctx.translate(e.x,e.y);ctx.rotate(e.angle);
+      const ext=t<0.45? t/0.45 : 1-(t-0.45)/0.55;   // 뻗기→회수
+      const L=e.len*Math.max(0.15,ext);
+      ctx.shadowBlur=18;
+      // 칼날 본체
+      ctx.globalAlpha=0.95;
+      ctx.fillStyle=col;
+      ctx.beginPath();
+      ctx.moveTo(18,-5); ctx.lineTo(L-14,-9); ctx.lineTo(L+8,0); ctx.lineTo(L-14,9); ctx.lineTo(18,5);
+      ctx.closePath(); ctx.fill();
+      // 하이라이트 심
+      ctx.strokeStyle='#fff'; ctx.lineWidth=2.5; ctx.globalAlpha=0.9;
+      ctx.beginPath(); ctx.moveTo(20,0); ctx.lineTo(L+6,0); ctx.stroke();
+      // 찌르기 궤적 잔상
+      ctx.globalAlpha=0.35*(1-t);
+      ctx.fillStyle=col;
+      ctx.fillRect(14,-Q_HALF*0.7, e.len-10, Q_HALF*1.4);
+    } else if(e.type==='cone'){
+      ctx.translate(e.x,e.y);
+      ctx.globalAlpha=0.45*(1-t); ctx.fillStyle=col;
+      ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,195*(0.7+0.3*t),e.angle-Math.PI/4,e.angle+Math.PI/4);ctx.closePath();ctx.fill();
+      ctx.globalAlpha=0.95*(1-t); ctx.strokeStyle=col; ctx.lineWidth=5; ctx.stroke();
+    } else if(e.type==='rslash'){
+      // 요네 R 베기 섬광 (직사각형)
+      ctx.translate(e.x,e.y);ctx.rotate(e.angle);
+      ctx.globalAlpha=0.5*(1-t); ctx.fillStyle=col;
+      ctx.fillRect(0,-e.half,e.len,e.half*2);
+      ctx.globalAlpha=0.95*(1-t); ctx.strokeStyle=col; ctx.lineWidth=5;
+      ctx.strokeRect(0,-e.half,e.len,e.half*2);
+    } else if(e.type==='spin'){
+      ctx.translate(e.x,e.y);
+      ctx.globalAlpha=0.9*(1-t); ctx.strokeStyle=col; ctx.lineWidth=7;
+      ctx.beginPath();ctx.arc(0,0,40+80*t,0,7);ctx.stroke();
+    } else if(e.type==='slam'){
+      ctx.translate(e.x,e.y);
+      for(let i=0;i<2;i++){
+        ctx.globalAlpha=0.85*(1-t); ctx.strokeStyle=col; ctx.lineWidth=6;
+        ctx.beginPath();ctx.arc(0,0,20+(60+i*28)*t,0,7);ctx.stroke();
+      }
+    } else if(e.type==='qhit'){
+      ctx.translate(e.x,e.y);
+      ctx.globalAlpha=0.95*(1-t); ctx.strokeStyle=col; ctx.lineWidth=4;
+      for(let i=0;i<7;i++){const a=i/7*7;ctx.beginPath();ctx.moveTo(Math.cos(a)*12,Math.sin(a)*12);ctx.lineTo(Math.cos(a)*(22+22*t),Math.sin(a)*(22+22*t));ctx.stroke();}
+    } else if(e.type==='block'){
+      ctx.translate(e.x,e.y);
+      ctx.globalAlpha=(1-t); ctx.strokeStyle=col; ctx.lineWidth=4;
+      ctx.beginPath();ctx.arc(0,0,10+18*t,0,7);ctx.stroke();
+    } else if(e.type==='return'){
+      ctx.translate(e.x,e.y);
+      ctx.globalAlpha=(1-t); ctx.strokeStyle=col; ctx.lineWidth=5;
+      ctx.beginPath();ctx.arc(0,0,48*(1-t),0,7);ctx.stroke();
+    } else if(e.type==='shieldpop'){
+      ctx.translate(e.x,e.y);
+      ctx.globalAlpha=(1-t); ctx.strokeStyle='#ffe08a'; ctx.lineWidth=5; ctx.shadowColor='#ffe08a';
+      ctx.beginPath();ctx.arc(0,0,26+18*t,0,7);ctx.stroke();
+    } else if(e.type==='markpop'){
+      ctx.translate(e.x,e.y);
+      ctx.globalAlpha=(1-t);
+      ctx.strokeStyle='#ff3b30';ctx.lineWidth=4;ctx.shadowColor='#ff2a2a';ctx.shadowBlur=16;
+      ctx.beginPath();ctx.arc(0,0,20+40*t,0,7);ctx.stroke();
+      ctx.fillStyle='#ff3b30';ctx.textAlign='center';ctx.font='bold '+(30+t*20)+'px serif';
+      ctx.fillText('殺', 0, -8-t*24);
+    } else if(e.type==='ering'){
+      // 야스오 E 적중 표식 — 대상 주위 원이 시계방향으로 사라짐 (3초)
+      const tgt=e.target;
+      const tx=tgt?tgt.x:e.x, ty=tgt?tgt.y:e.y;
+      const r=e.radius||34;
+      ctx.translate(tx,ty);
+      const a0=-Math.PI/2;                 // 12시 방향에서 시작
+      const start=a0 + t*Math.PI*2;        // 사라지는 지점이 시계방향으로 진행
+      const end=a0 + Math.PI*2;
+      ctx.globalAlpha=0.9;
+      ctx.strokeStyle=col; ctx.lineWidth=3.5; ctx.shadowBlur=12;
+      ctx.beginPath(); ctx.arc(0,0,r,start,end); ctx.stroke();
+    } else if(e.type==='gust'){
+      // 요네 강화Q 돌진 — 앞으로 나가는 )) 모양 바람 (사거리의 0.4~0.6 구간)
+      ctx.translate(e.x,e.y);ctx.rotate(e.angle);
+      const from=e.range*0.4, to=e.range*0.6;
+      const curX=from+(to-from)*t;
+      ctx.globalAlpha=0.85*(1-t*0.35);
+      ctx.strokeStyle=col; ctx.lineWidth=4; ctx.lineCap='round'; ctx.shadowBlur=10;
+      for(let i=0;i<2;i++){
+        const rx=curX-i*16;
+        ctx.beginPath();
+        ctx.arc(rx,0,24,-Math.PI*0.4,Math.PI*0.4);
+        ctx.stroke();
+      }
+    } else if(e.type==='dmgnum'){
+      ctx.globalAlpha=(1-t);
+      ctx.fillStyle=e.col||'#fff';ctx.textAlign='center';ctx.font='bold 20px sans-serif';
+      ctx.shadowColor='#000';ctx.shadowBlur=5;
+      ctx.fillText(Math.round(e.val), e.x, e.y - t*34);
+    }
+    ctx.restore();
+  }
+
+  function drawTelegraph(c){
+    if(!c.casting) return;
+    const cc=c.casting, L=440, half=48;
+    const t=Math.min(1,(now-cc.start)/(cc.endTime-cc.start));
+    ctx.save();ctx.translate(c.x,c.y);ctx.rotate(cc.angle);
+    ctx.fillStyle='rgba(225,55,45,0.15)';ctx.fillRect(0,-half,L,half*2);
+    ctx.fillStyle='rgba(225,55,45,0.5)';ctx.fillRect(0,-half,L*t,half*2);   // 채워지며 발동 예고
+    ctx.strokeStyle='rgba(255,70,55,0.95)';ctx.lineWidth=3;ctx.setLineDash([12,7]);
+    ctx.strokeRect(0,-half,L,half*2);ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  function drawChampion(c){
+    const airborne=now<c.airborneUntil;
+    const lift=airborne?Math.sin((now%1000)/1000*Math.PI)*22:0;
+    const cx=c.x, cy=c.y-lift;
+
+    // 그림자
+    ctx.fillStyle='rgba(0,0,0,.4)';
+    ctx.beginPath();ctx.ellipse(c.x,c.y+16,c.radius*0.9,c.radius*0.4,0,0,7);ctx.fill();
+
+    // Q 강화 대기 (중첩 2) — 크고 잘 보이게
+    if(c.qStacks>=2){
+      ctx.save();ctx.translate(cx,cy);
+      ctx.shadowColor=c.color;ctx.shadowBlur=22;
+      const pulse=6+Math.sin(now/140)*4;
+      for(let i=0;i<3;i++){
+        ctx.save();ctx.rotate(now/150+i*2.1);
+        ctx.strokeStyle=c.color;ctx.globalAlpha=.9;ctx.lineWidth=6-i*1.2;ctx.lineCap='round';
+        ctx.beginPath();ctx.arc(0,0,c.radius+12+i*6,0,Math.PI*1.5);ctx.stroke();
+        ctx.restore();
+      }
+      ctx.globalAlpha=.55;ctx.strokeStyle=c.color;ctx.lineWidth=3;
+      ctx.beginPath();ctx.arc(0,0,c.radius+18+pulse,0,7);ctx.stroke();
+      ctx.globalAlpha=.95;ctx.fillStyle='#fff';
+      for(let i=0;i<6;i++){
+        const a=now/300+i*(Math.PI/3);
+        const r=c.radius+16+Math.sin(now/200+i)*4;
+        ctx.beginPath();ctx.arc(Math.cos(a)*r,Math.sin(a)*r,2.6,0,7);ctx.fill();
+      }
+      ctx.restore();
+    }
+    // 속도(영혼) 오라
+    if(now<c.speedBuffUntil){
+      ctx.strokeStyle='rgba(225,75,60,.5)';ctx.lineWidth=2;
+      ctx.beginPath();ctx.arc(cx,cy,c.radius+5,0,7);ctx.stroke();
+    }
+
+    // 몸체
+    const g=ctx.createRadialGradient(cx-6,cy-6,4,cx,cy,c.radius);
+    g.addColorStop(0,'#fff');g.addColorStop(.25,c.color);g.addColorStop(1,c.dim);
+    ctx.fillStyle=g;
+    ctx.beginPath();ctx.arc(cx,cy,c.radius,0,7);ctx.fill();
+    ctx.lineWidth=2;ctx.strokeStyle='rgba(0,0,0,.4)';ctx.stroke();
+
+    // 검(방향 표시)
+    ctx.save();ctx.translate(cx,cy);ctx.rotate(c.facing);
+    ctx.strokeStyle='#e8edf7';ctx.lineWidth=3;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(c.radius-4,0);ctx.lineTo(c.radius+16,0);ctx.stroke();
+    ctx.restore();
+
+    // 보호막 링
+    if(c.shield>0){
+      ctx.strokeStyle='rgba(255,225,140,.9)';ctx.lineWidth=3;
+      ctx.beginPath();ctx.arc(cx,cy,c.radius+4,0,7);ctx.stroke();
+    }
+
+    // 기절 표시
+    if(airborne){
+      ctx.fillStyle='#ffe08a';ctx.font='14px sans-serif';ctx.textAlign='center';
+      ctx.fillText('✦ ✦ ✦', cx, cy-c.radius-14);
+    }
+
+    // 이름 + 체력바
+    const bw=64, bx=cx-bw/2, by=c.y-c.radius-30;
+    ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(bx-1,by-1,bw+2,7);
+    ctx.fillStyle=c.color;ctx.fillRect(bx,by,bw*Math.max(0,c.hp/c.maxHp),5);
+    if(c.shield>0){
+      const sw=bw*Math.min(1,c.shield/c.maxHp);
+      ctx.fillStyle='rgba(255,225,140,.9)';ctx.fillRect(bx,by,sw,5);
+    }
+    ctx.fillStyle='#e8edf7';ctx.font='bold 11px sans-serif';ctx.textAlign='center';
+    ctx.fillText(c.name+(c.isAI?' (AI)':''), cx, by-3);
+
+    // Q 중첩 핍 (다이아몬드 0~2개)
+    if(c.qStacks>0){
+      ctx.save();
+      ctx.shadowColor=c.color;ctx.shadowBlur=8;
+      for(let i=0;i<c.qStacks;i++){
+        const px=cx-8+i*16, py=by+12;
+        ctx.fillStyle=c.color;
+        ctx.beginPath();ctx.moveTo(px,py-5);ctx.lineTo(px+5,py);ctx.lineTo(px,py+5);ctx.lineTo(px-5,py);ctx.closePath();ctx.fill();
+        ctx.strokeStyle='#fff';ctx.lineWidth=1.2;ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 표식(殺) — 상대 영혼이 이 챔프에 표식을 남겼을 때
+    const opp=other(c);
+    if(opp && opp.soul && opp.soul.markTarget===c){
+      const pulse=Math.sin(now/180)*2;
+      ctx.save();
+      ctx.shadowColor='#ff2a2a';ctx.shadowBlur=12;
+      ctx.fillStyle='#ff3b30';ctx.textAlign='center';
+      ctx.font='bold '+(26+pulse)+'px serif';
+      ctx.fillText('殺', cx, by-16);
+      ctx.restore();
+    }
+  }
+
+  function drawHUD(){
+    const c=player;
+    const abils=ABILS[c.key];
+    const boxW=58, gap=8, n=abils.length+1;   // +점멸
+    const total=n*boxW+(n-1)*gap;
+    let x=(ARENA_W-total)/2, y=ARENA_H-64;
+    for(const [key,label,slot] of abils){
+      const rem=Math.max(0,c.cds[slot]-now);
+      const tot=CD[c.key][slot];
+      const ready=rem<=0;
+      // R 조건(야스오)
+      let usable=ready;
+      if(c.key==='yasuo' && slot==='r' && now>=enemy.airborneUntil) usable=false;
+      ctx.fillStyle='rgba(10,14,24,.85)';ctx.fillRect(x,y,boxW,boxW);
+      ctx.strokeStyle=usable?c.color:'#26324e';ctx.lineWidth=2;ctx.strokeRect(x,y,boxW,boxW);
+      if(!ready && tot>200){
+        const f=rem/tot;
+        ctx.fillStyle='rgba(0,0,0,.65)';ctx.fillRect(x,y,boxW,boxW*f);
+        ctx.fillStyle='#fff';ctx.font='bold 15px sans-serif';ctx.textAlign='center';
+        ctx.fillText(Math.ceil(rem/1000), x+boxW/2, y+boxW/2+5);
+      }
+      ctx.fillStyle=usable?c.color:'#5a6a8c';ctx.font='bold 18px sans-serif';ctx.textAlign='left';
+      ctx.fillText(key, x+6, y+20);
+      ctx.fillStyle='#9fb0d0';ctx.font='9px sans-serif';ctx.textAlign='center';
+      ctx.fillText(label, x+boxW/2, y+boxW-6);
+      x+=boxW+gap;
+    }
+    // 점멸 박스
+    {
+      const rem=Math.max(0,c.cds.flash-now);
+      const ready=rem<=0;
+      ctx.fillStyle='rgba(10,14,24,.85)';ctx.fillRect(x,y,boxW,boxW);
+      ctx.strokeStyle=ready?'#ffe14d':'#26324e';ctx.lineWidth=2;ctx.strokeRect(x,y,boxW,boxW);
+      if(!ready){
+        const f=rem/FLASH_CD;
+        ctx.fillStyle='rgba(0,0,0,.65)';ctx.fillRect(x,y,boxW,boxW*f);
+        ctx.fillStyle='#fff';ctx.font='bold 15px sans-serif';ctx.textAlign='center';
+        ctx.fillText(Math.ceil(rem/1000), x+boxW/2, y+boxW/2+5);
+      }
+      ctx.fillStyle=ready?'#ffe14d':'#5a6a8c';ctx.font='bold 18px sans-serif';ctx.textAlign='left';
+      ctx.fillText(flashKey==='KeyF'?'F':'D', x+6, y+20);
+      ctx.fillStyle='#9fb0d0';ctx.font='9px sans-serif';ctx.textAlign='center';
+      ctx.fillText('점멸', x+boxW/2, y+boxW-6);
+    }
+    // 패시브/보호막 텍스트
+    ctx.textAlign='left';ctx.font='11px sans-serif';
+    if(c.key==='yasuo'){
+      ctx.fillStyle='#9fb0d0';ctx.fillText('패시브 보호막',14,ARENA_H-40);
+      ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(14,ARENA_H-34,120,8);
+      ctx.fillStyle=c.passive>=1?'#ffe08a':'#5aa0c0';ctx.fillRect(14,ARENA_H-34,120*c.passive,8);
+    } else if(c.shield>0){
+      ctx.fillStyle='#ffe08a';ctx.fillText('보호막 '+Math.round(c.shield),14,ARENA_H-36);
+    }
+  }
+
+  function drawTopBars(){
+    const w=Math.min(330,(ARENA_W-120)/2), h=18, barY=32, nameY=24, m=18;
+    drawBigBar(m, barY, nameY, w, h, player, false);
+    drawBigBar(ARENA_W-m-w, barY, nameY, w, h, enemy, true);
+    ctx.fillStyle='rgba(215,180,106,.95)';ctx.font='italic 800 18px sans-serif';ctx.textAlign='center';
+    ctx.fillText('VS', ARENA_W/2, barY+15);
+  }
+  function drawBigBar(x,y,nameY,w,h,c,mirror){
+    const frac=Math.max(0,c.hp/c.maxHp);
+    // 트랙
+    ctx.fillStyle='rgba(6,9,16,.92)';ctx.fillRect(x-3,y-3,w+6,h+6);
+    ctx.fillStyle='rgba(30,41,66,.95)';ctx.fillRect(x,y,w,h);
+    // 체력
+    const g=ctx.createLinearGradient(x,y,x,y+h);
+    g.addColorStop(0,c.color);g.addColorStop(1,c.dim);
+    ctx.fillStyle=g;
+    ctx.fillRect(mirror? x+w*(1-frac):x, y, w*frac, h);
+    // 보호막
+    if(c.shield>0){
+      const sf=Math.min(1-frac, c.shield/c.maxHp);
+      ctx.fillStyle='rgba(255,225,140,.92)';
+      ctx.fillRect(mirror? x+w*(1-frac)-w*sf : x+w*frac, y, w*sf, h);
+    }
+    // 눈금(4등분)
+    ctx.strokeStyle='rgba(0,0,0,.35)';ctx.lineWidth=1;
+    for(let i=1;i<4;i++){const gx=x+w*i/4;ctx.beginPath();ctx.moveTo(gx,y);ctx.lineTo(gx,y+h);ctx.stroke();}
+    // 테두리
+    ctx.strokeStyle=c.color;ctx.lineWidth=2;ctx.strokeRect(x,y,w,h);
+    // 이름 + 수치
+    const hpTxt=Math.ceil(c.hp)+(c.shield>0?' (+'+Math.round(c.shield)+')':'')+' / '+c.maxHp;
+    ctx.fillStyle='#e8edf7';ctx.font='800 15px sans-serif';
+    if(!mirror){
+      ctx.textAlign='left'; ctx.fillText(c.name+(c.isAI?' (AI)':''), x, nameY);
+      ctx.textAlign='right';ctx.font='12px sans-serif';ctx.fillStyle='#b9c6e2';ctx.fillText(hpTxt, x+w, nameY);
+    } else {
+      ctx.textAlign='right';ctx.fillText(c.name+(c.isAI?' (AI)':''), x+w, nameY);
+      ctx.textAlign='left'; ctx.font='12px sans-serif';ctx.fillStyle='#b9c6e2';ctx.fillText(hpTxt, x, nameY);
+    }
+  }
+
+  function drawSoulBody(c){
+    if(!c.soul) return;
+    const x=c.soul.returnX, y=c.soul.returnY;
+    ctx.save();
+    // 영혼 ↔ 몸 연결선 (흐르는 애니메이션)
+    const off=(now/50)%13;
+    ctx.strokeStyle=c.color;ctx.globalAlpha=0.85;ctx.lineWidth=3;
+    ctx.shadowColor=c.color;ctx.shadowBlur=10;
+    ctx.setLineDash([8,5]);ctx.lineDashOffset=-off;
+    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(c.x,c.y);ctx.stroke();
+    ctx.setLineDash([]);ctx.lineDashOffset=0;ctx.globalAlpha=1;ctx.shadowBlur=0;
+    // 원래 몸 (반투명)
+    ctx.globalAlpha=0.35;
+    const g=ctx.createRadialGradient(x-6,y-6,4,x,y,c.radius);
+    g.addColorStop(0,'#fff');g.addColorStop(.3,c.color);g.addColorStop(1,c.dim);
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,c.radius,0,7);ctx.fill();
+    ctx.globalAlpha=0.75;ctx.strokeStyle=c.color;ctx.lineWidth=2;ctx.stroke();
+    // 남은 시간 링
+    const rem=Math.max(0,(c.soul.endTime-now)/5000);
+    ctx.globalAlpha=1;ctx.strokeStyle='rgba(255,225,140,.9)';ctx.lineWidth=3;
+    ctx.beginPath();ctx.arc(x,y,c.radius+6,-Math.PI/2,-Math.PI/2+rem*Math.PI*2);ctx.stroke();
+    ctx.restore();
+  }
+
+  function render(){
+    ctx.clearRect(0,0,ARENA_W,ARENA_H);
+    drawArena();
+    for(const w of walls) drawWall(w);
+    for(const p of projectiles) drawProjectile(p);
+    for(const e of effects) drawEffect(e);
+    if(state!=='menu' && player && enemy){
+      drawSoulBody(enemy);
+      drawSoulBody(player);
+      drawTelegraph(enemy);
+      drawTelegraph(player);
+      drawChampion(enemy);
+      drawChampion(player);
+      // 바라보는 방향 표시선
+      if(!player.dash && now>=player.airborneUntil){
+        ctx.strokeStyle='rgba(215,180,106,.5)';ctx.lineWidth=2;ctx.setLineDash([5,6]);
+        ctx.beginPath();ctx.moveTo(player.x,player.y);
+        ctx.lineTo(player.x+Math.cos(player.facing)*75, player.y+Math.sin(player.facing)*75);
+        ctx.stroke();ctx.setLineDash([]);
+      }
+      drawTopBars();
+      drawHUD();
+    }
+  }
+
+  // ---------- 루프 ----------
+  function loop(ts){
+    now=ts;
+    const dt=Math.min(50, ts-lastTime); lastTime=ts;
+    if(state==='playing') update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  // ---------- 게임 흐름 ----------
+  function startGame(){
+    const otherKey=playerKey==='yasuo'?'yone':'yasuo';
+    player=makeChampion(playerKey,180,ARENA_H/2,false);
+    enemy =makeChampion(otherKey,ARENA_W-180,ARENA_H/2,true);
+    projectiles=[];walls=[];effects=[];
+    keys.clear();
+    state='playing'; lastTime=performance.now();
+    document.getElementById('menu').classList.add('hidden');
+    document.getElementById('over').classList.add('hidden');
+    canvas.focus();   // 키 입력을 바로 받도록 포커스
+  }
+  function endGame(winner){
+    state='over';
+    const el=document.getElementById('winName');
+    el.textContent=winner.name;
+    el.className='winner '+(winner.key==='yasuo'?'a':'b');
+    document.getElementById('over').classList.remove('hidden');
+  }
+
+  // ---------- 좌표 변환 ----------
+  function toWorld(clientX,clientY){
+    const r=canvas.getBoundingClientRect();
+    return { x:(clientX-r.left)*(ARENA_W/r.width), y:(clientY-r.top)*(ARENA_H/r.height) };
+  }
+
+  // ---------- 입력 ----------
+  canvas.tabIndex=0; // 키보드 포커스를 받을 수 있게
+  canvas.addEventListener('mousemove',e=>{ const w=toWorld(e.clientX,e.clientY); mouse.x=w.x;mouse.y=w.y; });
+  canvas.addEventListener('pointerdown',()=>canvas.focus()); // 클릭 시 포커스 확보
+  canvas.addEventListener('contextmenu',e=>e.preventDefault());
+
+  const MOVE=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
+  const SKILL={KeyQ:'q',KeyW:'w',KeyE:'e',KeyR:'r'};
+
+  function onKey(e,down){
+    // e.code = 물리적 키 위치라 한/영(IME) 상태와 무관하게 동작
+    if(MOVE.includes(e.code)){
+      e.preventDefault();
+      if(down) keys.add(e.code); else keys.delete(e.code);
+      return;
+    }
+    if(e.code===flashKey){                 // 점멸
+      if(down && state==='playing'){ e.preventDefault(); castFlash(player); }
+      return;
+    }
+    if(!down) return;
+    if(state!=='playing') return;
+    const slot=SKILL[e.code];
+    if(!slot) return;
+    e.preventDefault();
+    const c=player;
+    if(now<c.airborneUntil) return;
+    if(c.casting) return;                         // 궁 대기 중엔 입력 무시
+    if(slot==='e' && c.key==='yone' && c.soul){ returnSoul(c); return; }
+    // 야스오가 E 돌진(일반) 중일 때만 Q 입력을 예외적으로 통과시킴 (회전베기 전환용)
+    const dashSpinOk = c.dash && c.key==='yasuo' && c.dash.hitType==='yasuoEdash' && slot==='q';
+    if(c.dash && !dashSpinOk) return;
+    if(slot==='q') castQ(c);
+    else if(slot==='w') castW(c);
+    else if(slot==='e') castE(c);
+    else if(slot==='r') castR(c);
+  }
+  // window + canvas 양쪽에 걸어 포커스 이슈를 최소화
+  window.addEventListener('keydown',e=>onKey(e,true));
+  window.addEventListener('keyup',  e=>onKey(e,false));
+
+  // 챔피언 선택
+  document.querySelectorAll('.card').forEach(card=>{
+    card.addEventListener('click',()=>{
+      document.querySelectorAll('.card').forEach(c=>c.classList.remove('sel'));
+      card.classList.add('sel');
+      playerKey=card.dataset.champ;
+    });
+  });
+  document.getElementById('startBtn').addEventListener('click',startGame);
+  document.querySelectorAll('.fbtn').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      document.querySelectorAll('.fbtn').forEach(b=>b.classList.remove('sel'));
+      btn.classList.add('sel');
+      flashKey=btn.dataset.flash;
+    });
+  });  document.getElementById('againBtn').addEventListener('click',startGame);
+  document.getElementById('menuBtn').addEventListener('click',()=>{
+    state='menu';
+    document.getElementById('over').classList.add('hidden');
+    document.getElementById('menu').classList.remove('hidden');
+  });
+
+  // ---------- 해상도 ----------
+  function fit(){
+    const dpr=Math.min(2,window.devicePixelRatio||1);
+    canvas.width=ARENA_W*dpr; canvas.height=ARENA_H*dpr;
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+  }
+  fit(); window.addEventListener('resize',fit);
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
