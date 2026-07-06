@@ -608,7 +608,7 @@
   }
 
   function drawEffect(e){
-    const t=(now-e.start)/e.dur;              // 0~1
+    const t=Math.max(0,Math.min(1,(now-e.start)/e.dur));   // 항상 0~1로 고정 (음수 반지름 등 방지)
     const col=e.col||'#ffffff';
     ctx.save();
     ctx.shadowColor=col; ctx.shadowBlur=14; ctx.lineCap='round';
@@ -1056,6 +1056,10 @@
     now=ts;
     const dt=Math.min(50, ts-lastTime); lastTime=ts;
     if(state==='playing') update(dt);
+    else{ // 대기/종료 화면에서도 만료된 이펙트는 계속 정리 (오래된 t값이 남아있는 것 방지)
+      effects=effects.filter(e=>now-e.start<e.dur);
+      walls=walls.filter(w=>now<w.expireAt);
+    }
     render();
     requestAnimationFrame(loop);
   }
