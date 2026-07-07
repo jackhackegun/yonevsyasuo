@@ -1,4 +1,4 @@
-import { S, keys } from './state.js';
+import { S } from './state.js';
 import { ARENA_W, ARENA_H, Q_LEN, TRAVEL_HIT } from './constants.js';
 import { clampX, clampY, dist, other, segHit, inRect } from './utils.js';
 import { stepToward, dealDamage } from './champion.js';
@@ -114,12 +114,12 @@ export function updateChampion(c,dt){
       if(stepToward(c,c.moveTarget.x,c.moveTarget.y,dt)) c.moveTarget=null;
     }
   } else {
-    // 사람: 방향키로 이동하며 그 방향을 바라봄
+    // 사람: 방향키로 이동하며 그 방향을 바라봄 (원격 플레이어도 c.keys로 동일하게 처리)
     let dx=0,dy=0;
-    if(keys.has('ArrowUp'))    dy-=1;
-    if(keys.has('ArrowDown'))  dy+=1;
-    if(keys.has('ArrowLeft'))  dx-=1;
-    if(keys.has('ArrowRight')) dx+=1;
+    if(c.keys.has('up'))    dy-=1;
+    if(c.keys.has('down'))  dy+=1;
+    if(c.keys.has('left'))  dx-=1;
+    if(c.keys.has('right')) dx+=1;
     if(dx||dy){
       c.facing=Math.atan2(dy,dx);          // 바라보는 방향 갱신
       const len=Math.hypot(dx,dy);
@@ -198,7 +198,7 @@ export function updateProjectiles(dt){
 // ---------- 메인 갱신 ----------
 export function update(dt){
   updateChampion(S.player,dt);
-  aiThink(S.enemy,dt);
+  if(S.enemy.isAI) aiThink(S.enemy,dt);   // 온라인 대전에선 상대가 사람이라 AI를 돌리지 않음
   updateChampion(S.enemy,dt);
   updateProjectiles(dt);
 }

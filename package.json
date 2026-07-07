@@ -1,0 +1,13 @@
+{
+  "name": "yasuo-vs-yone",
+  "version": "1.0.0",
+  "private": true,
+  "description": "야스오 vs 요네 결투 — AI전 + 온라인 친구 대전",
+  "scripts": {
+    "start": "node server.js",
+    "share": "node server.js --tunnel"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

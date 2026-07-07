@@ -30,6 +30,16 @@
         <button class="fbtn sel" data-flash="KeyF">F</button>
         <button class="fbtn" data-flash="KeyD">D</button>
       </div>
+      <div class="mp">
+        <div class="mp-title">🌐 친구와 온라인 대결</div>
+        <div class="mp-row">
+          <button class="btn ghost sm" id="hostBtn">방 만들기</button>
+          <span class="mp-or">또는</span>
+          <input id="codeInput" maxlength="4" placeholder="코드" autocomplete="off" spellcheck="false">
+          <button class="btn ghost sm" id="joinBtn">참가</button>
+        </div>
+        <div class="mp-status" id="mpStatus">혼자 시작하면 AI와 대결해요 · 방을 만들면 친구가 코드로 참가할 수 있어요</div>
+      </div>
       <div class="help">
         <b>조작</b><br>
         · <span class="k">←</span> <span class="k">↑</span> <span class="k">↓</span> <span class="k">→</span> 방향키로 이동 (바라보는 방향이 바뀜)<br>
@@ -46,12 +56,13 @@
     <!-- 종료 화면 -->
     <div class="overlay hidden" id="over">
       <h2><span id="winName" class="winner"></span> 승리!</h2>
+      <div class="mp-status" id="overNote"></div>
       <button class="btn" id="againBtn">다시 하기</button>
       <button class="btn ghost" id="menuBtn">챔피언 다시 선택</button>
     </div>
   </div>
 
-  <footer>롤 야스오 vs 요네 결투 · 상대는 AI가 조종합니다</footer>
+  <footer>롤 야스오 vs 요네 결투 · 혼자서는 AI와, 방 코드로는 친구와 대결할 수 있어요</footer>
 
 
 <script type="module" src="js/main.js"></script>

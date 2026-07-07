@@ -9,6 +9,7 @@ export function makeChampion(key,x,y,isAI){
     key, name:b.name, color:b.color, dim:b.dim, isAI,
     x, y, maxHp:b.hp, hp:b.hp, speed:b.speed, radius:22, facing: isAI?Math.PI:0,
     moveTarget:null, attackTarget:null,
+    keys:new Set(),            // 이 챔피언을 조종하는 방향키 상태 (로컬/원격 공용)
     cds:{q:0,w:0,e:0,r:0,auto:0,flash:0},
     qStacks:0, qLastHit:0,
     shield:0, shieldUntil:0,    // 보호막 지속시간(2초) — 흡수 못 하고 시간 지나면 사라짐

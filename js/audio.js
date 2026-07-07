@@ -1,4 +1,6 @@
 // ---------- 사운드 (Web Audio API로 미리 디코딩해둬서 재생 지연을 없앰) ----------
+import { queueSfx } from './net.js';
+
 const SFX_FILES = {
   yasuo_e: 'audio/yasuo_e.mp3',
   yasuo_eq: 'audio/yasuo_eq.mp3',
@@ -53,6 +55,7 @@ function playBuffer(buf,volume,rate=1){
 }
 
 export function playSfx(name){
+  queueSfx(name);    // 호스트일 땐 게스트에게도 전달 (게스트/로컬에선 no-op)
   const buf=buffers[name];
   if(!buf) return;   // 아주 드물게 최초 디코딩이 안 끝난 시점이면 그냥 스킵
   playBuffer(buf,0.5, name==='yone_r'?1:FAST_RATE);
@@ -62,12 +65,13 @@ export function playSfx(name){
 let yoneESource=null;
 export function startYoneE(){
   stopYoneE();
+  queueSfx('yoneE_start');
   const buf=buffers['yone_e'];
   if(!buf) return;
   yoneESource=playBuffer(buf,0.5,FAST_RATE);
 }
 export function stopYoneE(){
-  if(yoneESource){ try{ yoneESource.stop(); }catch(e){} yoneESource=null; }
+  if(yoneESource){ queueSfx('yoneE_stop'); try{ yoneESource.stop(); }catch(e){} yoneESource=null; }
 }
 
 const bgm=new Audio('audio/lol_bgm.mp3');
